@@ -55,6 +55,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentSelectedProduct = '';
     let currentSelectedPrice = '';
+    let currentSelectedCount = 0;
+    let appliedDiscountCode = '';
     let currentSelectedTime = '';
 
     // Admin Account Elements
@@ -407,6 +409,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentSelectedPrice = priceTag.innerText;
             }
 
+            const countTag = card.querySelector('.rose-count-overlay');
+            currentSelectedCount = countTag ? (parseInt(countTag.innerText, 10) || 0) : 0;
+
             const img = card.querySelector('.image-wrapper img');
             if(img) {
                 modalBg.style.background = `url("${img.src}") center/cover no-repeat`;
@@ -545,17 +550,6 @@ document.addEventListener('DOMContentLoaded', () => {
             let discountPercent = 0;
             let discountFlat = 0;
             
-            if (code === 'test99') {
-                currentSelectedPrice = '1.00';
-                if (summaryPrice) summaryPrice.textContent = '€1.00';
-                const modalPrice = document.getElementById('modal-price');
-                if (modalPrice) modalPrice.innerText = '€1.00';
-                
-                msg.style.color = '#10b981';
-                msg.textContent = 'Testni kod primijenjen! Cijena je sada 1.00€.';
-                return;
-            }
-
     if (code === 'buket3klika10') {
                 discountPercent = 10;
             } else if (code === 'buket3klika15') {
@@ -581,6 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 msg.style.color = '#10b981'; // var(--accent-green)
+                appliedDiscountCode = code;
                 summaryPrice.textContent = '€' + newPrice;
                 currentSelectedPrice = '€' + newPrice; // Update global price for payment
                 
@@ -665,11 +660,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 date: new Date().toLocaleDateString('hr-HR')
             }));
 
-            if (!stripeInstance) {
-                completePurchase(orderId, deliveryAddress, 'Kartica (demo)');
-                return;
-            }
-
             stripePayBtn.disabled = true;
             stripePayBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preusmjeravanje...';
 
@@ -679,7 +669,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         product_name: currentSelectedProduct || 'Buket Ruža',
-                        price: currentSelectedPrice,
+                        rose_count: currentSelectedCount,
+                        discount_code: appliedDiscountCode,
+                        customer_phone: (document.getElementById('customer-phone') || {}).value || '',
                         order_id: orderId,
                         delivery_address: deliveryAddress,
                         delivery_time: currentSelectedTime
@@ -688,8 +680,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const data = await response.json();
 
-                if (data.sessionId) {
-                    await stripeInstance.redirectToCheckout({ sessionId: data.sessionId });
+                if (data.url) {
+                    window.location.href = data.url;
                 } else {
                     throw new Error(data.error || 'Nepoznata greška');
                 }
@@ -1432,6 +1424,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openCheckout = function(customProduct) {
         currentSelectedProduct = customProduct.title;
         currentSelectedPrice = "€" + customProduct.price.toFixed(2);
+        currentSelectedCount = customProduct.count || 0;
         if(customProduct.image && modalBg) {
             modalBg.style.background = `url("${customProduct.image}") center/cover no-repeat`;
             modalBg.style.filter = "brightness(0.7)";
